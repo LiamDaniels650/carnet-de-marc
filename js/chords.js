@@ -34,6 +34,8 @@ function note(n, flat, lang) {
   return lang === 'fr' ? FR[en[0]] + en.slice(1) : en;
 }
 
+export const noteName = (midi, lang) => note(midi, [3, 8, 10].includes(mod(midi)), lang);
+
 export function chordName(c, shift, flat, lang) {
   // Sans transposition, on garde l'écriture d'origine (Bb reste Bb, A# reste A#).
   const same = mod(shift) === 0;

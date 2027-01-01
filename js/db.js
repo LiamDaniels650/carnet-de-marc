@@ -38,6 +38,7 @@ export const putSong = (song, parts) => run(['songs', 'files'], 'readwrite', (t)
 export const delSong = (id) => run(['songs', 'files'], 'readwrite', (t) => {
   t.objectStore('songs').delete(id);
   t.objectStore('files').delete(id);
+  t.objectStore('files').delete('audio:' + id);
 });
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -53,15 +54,17 @@ export async function makeBackup(settings) {
   const parts = [];
   let at = 0;
   for (const s of songs) {
-    const f = await get('files', s.id);
-    if (!f) continue;
-    const list = [];
-    for (const p of f.parts) {
-      list.push({ type: p.type, at, len: p.buf.byteLength });
-      parts.push(new Blob([p.buf]));
-      at += p.buf.byteLength;
+    for (const id of [s.id, 'audio:' + s.id]) {
+      const f = await get('files', id);
+      if (!f) continue;
+      const list = [];
+      for (const p of f.parts) {
+        list.push({ type: p.type, at, len: p.buf.byteLength });
+        parts.push(new Blob([p.buf]));
+        at += p.buf.byteLength;
+      }
+      files.push({ id, parts: list });
     }
-    files.push({ id: s.id, parts: list });
   }
   const json = new TextEncoder().encode(JSON.stringify({ v: 1, date: new Date().toISOString(), settings, songs, lists, files }));
   const len = new DataView(new ArrayBuffer(4));
@@ -86,13 +89,16 @@ export async function readBackup(file) {
 export async function applyBackup({ data, start, file }) {
   const byId = new Map(data.files.map((f) => [f.id, f]));
   for (const s of data.songs) {
-    const f = byId.get(s.id);
-    let parts;
-    if (f) {
-      parts = [];
+    const read = async (id) => {
+      const f = byId.get(id);
+      if (!f) return undefined;
+      const parts = [];
       for (const p of f.parts) parts.push({ type: p.type, buf: await file.slice(start + p.at, start + p.at + p.len).arrayBuffer() });
-    }
-    await putSong(s, parts);
+      return parts;
+    };
+    const audio = await read('audio:' + s.id);
+    if (audio) await put('files', { id: 'audio:' + s.id, parts: audio });
+    await putSong(s, await read(s.id));
   }
   for (const l of data.lists) await put('lists', l);
 }

@@ -1,5 +1,5 @@
 // Garde l'app sur l'appareil pour l'ouvrir sans Internet.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = 'carnet-' + VERSION;
 const FILES = [
   './',
@@ -16,7 +16,9 @@ const FILES = [
   'js/chords.js',
   'js/db.js',
   'js/metronome.js',
+  'js/player.js',
   'js/reader.js',
+  'js/tuner.js',
   'js/ui.js',
   'lib/pdf.min.mjs',
   'lib/pdf.worker.min.mjs',

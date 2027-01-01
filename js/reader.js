@@ -3,6 +3,8 @@ import { h, s, icon, iconBtn, stepper, segmented, play, pause, toast, dialog, ch
 import * as db from './db.js';
 import { parseSong, words, chordName, moved, diagram, keyName, useFlats, capoIdeas } from './chords.js';
 import { metro, metroPanel } from './metronome.js';
+import { TUNINGS, tunerPanel } from './tuner.js';
+import { player } from './player.js';
 
 const mod = (n) => ((n % 12) + 12) % 12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -100,7 +102,9 @@ export async function openReader(root, song, ctx) {
       bits.push('Tonalité ' + keyName(parsed.key, song.shift + capo0, ctx.prefs.notation));
       bits.push(song.capo ? `Capo ${song.capo}` : 'Sans capo');
     }
-    subtitle.textContent = bits.join(' · ');
+    if (song.guitar) bits.push(song.guitar);
+    if (song.tuning && song.tuning !== 'std') bits.push(TUNINGS[song.tuning]?.[0]);
+    subtitle.textContent = bits.filter(Boolean).join(' · ');
   }
 
   // --- PDF et photos ---------------------------------------------------------
@@ -457,6 +461,9 @@ export async function openReader(root, song, ctx) {
   function panel() {
     const body = [];
     let metroEl;
+    body.push(h('div', { class: 'tipbox' }, h('div', { class: 'fiche' }, h('b', {}, 'Fiche guitare'),
+      h('p', {}, [song.guitar, 'Accordage : ' + (TUNINGS[song.tuning]?.[0] || 'Standard')].filter(Boolean).join(' · ')), song.gear && h('p', { class: 'gear' }, song.gear)),
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => { metro.stop(); tune.pause?.(); const t = tunerPanel(song.tuning, ctx.prefs.notation); dialog('Accordeur', t, { cls: 'small', onclose: () => t.done() }); } }, 'Accorder')));
     if (isText) {
       const ideas = h('div', { class: 'ideas' });
       const shown = h('p', { class: 'hint' });
@@ -471,6 +478,7 @@ export async function openReader(root, song, ctx) {
       body.push(h('div', { class: 'grid2' }, stepper('Taille du texte', song[SZ], (d) => setSize(song[SZ] + d * 2)), k, c), shown,
         h('h3', {}, 'Positions de capo les plus faciles'), ideas,
         h('label', { class: 'sw' }, h('input', { type: 'checkbox', checked: song.diagrams, onchange: (e) => { song.diagrams = e.target.checked; renderText(); save(); } }), 'Afficher les schémas en haut du morceau'),
+        song.tuning && !['std', 'half', 'full'].includes(song.tuning) && h('p', { class: 'hint' }, 'Les schémas sont prévus pour l\'accordage standard, pas pour celui de ce morceau.'),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => { song.shift = 0; song.capo = capo0; renderText(); save(); k.set(keyNow()); c.set(song.capo); tell(); } }, 'Revenir aux accords d\'origine'));
     } else {
       body.push(h('div', { class: 'row' }, h('span', {}, 'Affichage'), segmented('Affichage', [['width', 'Pleine largeur'], ['page', 'Page entière']], song.fit, (v) => { song.fit = v; song.zoom = 1; keepPlace(layout); save(); drawBar(); })));
@@ -494,7 +502,15 @@ export async function openReader(root, song, ctx) {
     h('span', {}, `${ctx.list.name} · ${ctx.list.index + 1} sur ${ctx.list.total}`),
     h('button', { type: 'button', class: 'qb', disabled: !ctx.list.next, onclick: () => ctx.list.next?.() }, 'Suivant', icon('next', 20)));
 
-  root.replaceChildren(top, queue || '', scroller, bar, pill);
+  const tune = h('div', { class: 'tune' });
+  if (song.audio) db.get('files', 'audio:' + song.id).then((f) => {
+    if (!alive || !f) return;
+    const pl = player(f.parts[0], song, save);
+    tune.append(pl);
+    tune.pause = () => { const b = pl.querySelector('[aria-label="Mettre la musique en pause"]'); b?.click(); };
+    tune.done = pl.done;
+  });
+  root.replaceChildren(top, queue || '', scroller, tune, bar, pill);
   root.className = 'card reader';
   renderSub();
   drawRoll();
@@ -507,7 +523,10 @@ export async function openReader(root, song, ctx) {
   const keys = (e) => {
     if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = e.key;
-    if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(k)) turn(1);
+    const ped = ctx.prefs.pedal || {};
+    if (k === ped.next) { if (!e.repeat) turn(1); }
+    else if (k === ped.prev) { if (!e.repeat) turn(-1); }
+    else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(k)) turn(1);
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) turn(-1);
     else if (k === ' ' && e.target.tagName !== 'BUTTON') setRoll(!rolling);
     else if (k === 'Escape') immerse(false);
@@ -543,6 +562,7 @@ export async function openReader(root, song, ctx) {
       alive = false;
       rolling = false;
       metro.stop();
+      tune.done?.();
       removeEventListener('keydown', keys);
       document.removeEventListener('visibilitychange', vis);
       ro.disconnect();

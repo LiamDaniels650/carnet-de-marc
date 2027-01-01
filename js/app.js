@@ -3,8 +3,10 @@ import * as db from './db.js';
 import { parseSong } from './chords.js';
 import { openReader } from './reader.js';
 import { metro, metroPanel } from './metronome.js';
+import { TUNINGS, tunerPanel } from './tuner.js';
+import { playable } from './player.js';
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const OWNER = 'Marc';
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -198,6 +200,17 @@ async function editSong(song, isNew = false) {
     if (!capoTouched && m.capo !== undefined) capo.value = m.capo;
   });
 
+  const guitar = h('select', { id: 'f-guitar' }, ['', 'Acoustique', 'Électrique'].map((v) => h('option', { value: v }, v || 'Au choix')));
+  guitar.value = x.guitar || '';
+  const tuning = h('select', { id: 'f-tuning' }, Object.entries(TUNINGS).map(([k, [n]]) => h('option', { value: k }, n)));
+  tuning.value = TUNINGS[x.tuning] ? x.tuning : 'std';
+  const gear = h('textarea', { id: 'f-gear', rows: 3, placeholder: 'Son clair, un peu de réverbe, micro grave…' });
+  gear.value = x.gear || '';
+  const sheet = h('details', { class: 'gift' }, h('summary', {}, 'Fiche guitare'),
+    h('div', { class: 'grid2' }, h('label', { class: 'f', for: 'f-guitar' }, h('span', {}, 'Guitare'), guitar), h('label', { class: 'f', for: 'f-tuning' }, h('span', {}, 'Accordage'), tuning)),
+    h('label', { class: 'f', for: 'f-gear' }, h('span', {}, 'Réglages et notes'), gear));
+  sheet.open = !!(x.guitar || x.gear || (x.tuning && x.tuning !== 'std'));
+
   let parts = null;
   const thumbs = h('div', { class: 'thumbs' });
   if (x.type === 'photo') {
@@ -221,6 +234,9 @@ async function editSong(song, isNew = false) {
     x.title = t;
     x.artist = artist.querySelector('input').value.trim();
     x.style = style.querySelector('input').value.trim();
+    x.guitar = guitar.value;
+    x.tuning = tuning.value;
+    x.gear = gear.value.trim();
     if (text) {
       const c = +capo.value;
       if (x.capo === undefined || x.capo === (x.capo0 || 0)) x.capo = c;
@@ -241,7 +257,7 @@ async function editSong(song, isNew = false) {
     title, h('div', { class: 'grid2' }, artist, style), h('datalist', { id: 'styles' }, styles.map((v) => h('option', { value: v }))),
     text && h('label', { class: 'f', for: 'f-text' }, h('span', {}, 'Paroles et accords'), text),
     capo && h('label', { class: 'f', for: 'f-capo' }, h('span', {}, 'Capo prévu par cette version'), capo),
-    x.type === 'photo' && thumbs,
+    x.type === 'photo' && thumbs, sheet,
     h('div', { class: 'row end' }, h('button', { type: 'submit', class: 'btn' }, 'Enregistrer')));
   const d = dialog(creating ? 'Nouvelle chanson' : isNew ? 'Morceau ajouté' : 'Modifier le morceau', form, { cls: 'large', onclose: async () => {
     if (isNew && !d.dataset.ok && !x.title) { x.title = 'Sans titre'; await store(x); drawSide(); }
@@ -255,7 +271,29 @@ function songMenu(song) {
   const d = dialog(song.title, h('div', { class: 'choices' },
     h('button', { type: 'button', class: 'choice', onclick: act(async () => { await closeReader(); editSong(songById(song.id)); }) }, h('b', {}, 'Modifier'), h('span', {}, song.type === 'text' ? 'Titre, style, paroles et accords' : 'Titre, artiste et style')),
     h('button', { type: 'button', class: 'choice', onclick: act(() => addToList(song)) }, h('b', {}, 'Ajouter à une liste'), h('span', {}, 'Pour jouer plusieurs morceaux à la suite')),
+    h('button', { type: 'button', class: 'choice', onclick: act(() => (song.audio ? dropAudio(song) : addAudio(song))) }, h('b', {}, song.audio ? 'Retirer la musique' : 'Ajouter une musique'), h('span', {}, song.audio || 'Un fichier audio pour jouer par-dessus')),
     h('button', { type: 'button', class: 'choice bad', onclick: act(() => removeSong(song)) }, h('b', {}, 'Supprimer'), h('span', {}, 'Avec ses annotations'))), { cls: 'small' });
+}
+
+async function addAudio(song) {
+  const [f] = await pickFiles({ accept: 'audio/*,.mp3,.m4a,.wav,.ogg,.flac', multiple: false });
+  if (!f) return;
+  toast('Ajout de la musique…');
+  if (!(await playable(f))) { toast('Cet appareil ne sait pas lire ce fichier audio.'); return; }
+  try { await db.put('files', { id: 'audio:' + song.id, parts: [{ type: f.type || 'audio/mpeg', buf: await f.arrayBuffer() }] }); } catch (e) { console.error(e); toast('Plus assez de place sur l\'appareil pour cette musique.'); return; }
+  song.audio = f.name;
+  await store(song);
+  askPersist();
+  toast('Musique ajoutée');
+  route();
+}
+async function dropAudio(song) {
+  if (!(await confirmBox('Retirer la musique ?', `« ${song.audio} » sera effacé du carnet. Le morceau et ses annotations restent.`, 'Retirer'))) return;
+  await closeReader();
+  await db.del('files', 'audio:' + song.id);
+  delete song.audio;
+  await store(song);
+  route();
 }
 
 async function removeSong(song) {
@@ -400,6 +438,7 @@ async function settings() {
     row('Nom des accords', segmented('Nom des accords', [['en', 'C, D, E'], ['fr', 'Do, Ré, Mi']], prefs.notation, (v) => { prefs.notation = v; savePrefs(); })),
     row('Sauvegarde', h('button', { type: 'button', class: 'btn', onclick: backup }, 'Sauvegarder'), `${last}. Un seul fichier contient les morceaux, les listes et les annotations.`),
     row('Importer une sauvegarde', h('button', { type: 'button', class: 'btn ghost', onclick: restore }, 'Choisir le fichier'), 'Tes morceaux actuels sont conservés.'));
+  body.append(row('Pédale Bluetooth', h('button', { type: 'button', class: 'btn ghost', onclick: pedal }, prefs.pedal ? 'Régler à nouveau' : 'Régler'), 'La plupart des pédales tourne-page marchent sans réglage.'));
   if (installEvent) body.append(row('Installer sur l\'appareil', h('button', { type: 'button', class: 'btn', onclick: async () => { const e = installEvent; installEvent = null; e.prompt(); await e.userChoice; settings(); } }, 'Installer'), 'Pour l\'ouvrir comme une app, même sans Internet.'));
   if (prefs.message) body.append(row('Le petit mot', h('button', { type: 'button', class: 'btn ghost', onclick: () => welcome() }, 'Le relire')));
   if (!prefs.received) body.append(h('details', { class: 'gift' }, h('summary', {}, 'Préparer le cadeau'),
@@ -413,6 +452,34 @@ function metronome() {
   const el = metroPanel();
   const d = dialog('Métronome', el, { cls: 'small', onclose: () => { el.done(); metro.stop(); } });
   return d;
+}
+
+function tuner() {
+  const el = tunerPanel('std', prefs.notation);
+  dialog('Accordeur', el, { cls: 'small', onclose: () => el.done() });
+}
+
+const KEYS = { ArrowRight: 'flèche droite', ArrowLeft: 'flèche gauche', ArrowUp: 'flèche haut', ArrowDown: 'flèche bas', PageDown: 'page suivante', PageUp: 'page précédente', ' ': 'espace', Enter: 'entrée' };
+function pedal() {
+  const got = {};
+  const say = h('p', { class: 'msg', role: 'status' }, 'Appuie sur la pédale qui doit avancer.');
+  const box = h('div', { class: 'form', tabindex: '-1' }, h('p', { class: 'hint' }, 'Relie d\'abord la pédale dans les réglages Bluetooth de l\'appareil.'), say);
+  const hear = async (e) => {
+    if (e.key === 'Escape' || e.key === 'Tab' || e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!got.next) { got.next = e.key; say.textContent = `Reçu (${KEYS[e.key] || e.key}). Appuie maintenant sur celle qui doit reculer.`; return; }
+    if (e.key === got.next) { say.textContent = 'C\'est la même touche. Appuie sur l\'autre pédale.'; return; }
+    got.prev = e.key;
+    prefs.pedal = got;
+    await savePrefs();
+    d.close();
+    toast('Pédale réglée');
+    settings();
+  };
+  addEventListener('keydown', hear, true);
+  const d = dialog('Pédale Bluetooth', box, { cls: 'small', onclose: () => removeEventListener('keydown', hear, true) });
+  box.focus();
 }
 
 // --- Accueil du cadeau --------------------------------------------------------------
@@ -494,6 +561,7 @@ async function start() {
   $('sort').addEventListener('change', (e) => { prefs.sort = e.target.value; savePrefs(); drawSide(); });
   $('add').addEventListener('click', addMenu);
   $('b-metro').addEventListener('click', metronome);
+  $('b-tune').addEventListener('click', tuner);
   addEventListener('hashchange', route);
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (location.hash === '#/reglages') settings(); });
   await route();

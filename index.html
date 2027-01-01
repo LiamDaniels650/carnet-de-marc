@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Carnet de Marc</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#e7ae58">
 <meta name="apple-mobile-web-app-title" content="Carnet de Marc">
@@ -44,6 +44,7 @@
       <nav id="list" aria-label="Contenu du carnet"></nav>
       <div id="foot">
         <button type="button" id="b-metro"><svg viewBox="0 0 24 24" width="22" height="22" class="ic" aria-hidden="true"><path d="M8 3h8l4 18H4zM12 16l6-10M6 16h12"/></svg>Métronome</button>
+        <button type="button" id="b-tune"><svg viewBox="0 0 24 24" width="22" height="22" class="ic" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3M12 14v7"/></svg>Accordeur</button>
         <a href="#/reglages"><svg viewBox="0 0 24 24" width="22" height="22" class="ic" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3.5 9h5M9.5 15h5M15.5 8h5"/></svg>Réglages</a>
       </div>
     </section>
