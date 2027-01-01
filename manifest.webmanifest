@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Carnet de Marc",
+  "short_name": "Carnet de Marc",
+  "description": "Carnet de chansons et de partitions pour la guitare",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e7ae58",
+  "theme_color": "#e7ae58",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carnet de Marc</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e7ae58">
+<meta name="apple-mobile-web-app-title" content="Carnet de Marc">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="rosace" viewBox="0 0 360 360">
+    <circle cx="180" cy="180" r="176" fill="#4a2312"/>
+    <circle cx="180" cy="180" r="166" fill="none" stroke="#f6d79a" stroke-width="5"/>
+    <circle cx="180" cy="180" r="153" fill="none" stroke="#1f7a78" stroke-width="10" stroke-dasharray="10 6"/>
+    <circle cx="180" cy="180" r="140" fill="none" stroke="#f6d79a" stroke-width="4"/>
+    <circle cx="180" cy="180" r="132" fill="#1d0d07"/>
+    <path d="M48 180a132 132 0 0 1 264 0a140 140 0 0 0-264 0" fill="#0e0603"/>
+  </symbol>
+</svg>
+<div id="app">
+  <aside id="side">
+    <div id="deco" aria-hidden="true"><div class="strings"><i></i><i></i><i></i><i></i><i></i><i></i></div><svg class="ros"><use href="#rosace"/></svg><div class="strings over"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <p id="hello">Bonjour Marc</p>
+    <section id="panel" aria-label="Carnet">
+      <div id="tabs">
+        <button type="button" data-t="songs" aria-pressed="true">Morceaux</button>
+        <button type="button" data-t="lists" aria-pressed="false">Listes</button>
+        <button type="button" id="add" aria-label="Ajouter" title="Ajouter"><svg viewBox="0 0 24 24" width="24" height="24" class="ic" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+      </div>
+      <div id="finder">
+        <div class="find">
+          <input id="q" type="search" placeholder="Chercher un morceau" aria-label="Chercher un morceau" autocomplete="off">
+          <select id="sort" aria-label="Trier"><option value="title">Titre</option><option value="artist">Artiste</option><option value="recent">Récents</option></select>
+        </div>
+        <div id="chips"></div>
+      </div>
+      <nav id="list" aria-label="Contenu du carnet"></nav>
+      <div id="foot">
+        <button type="button" id="b-metro"><svg viewBox="0 0 24 24" width="22" height="22" class="ic" aria-hidden="true"><path d="M8 3h8l4 18H4zM12 16l6-10M6 16h12"/></svg>Métronome</button>
+        <a href="#/reglages"><svg viewBox="0 0 24 24" width="22" height="22" class="ic" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3.5 9h5M9.5 15h5M15.5 8h5"/></svg>Réglages</a>
+      </div>
+    </section>
+  </aside>
+  <main id="main" class="card"></main>
+</div>
+<div id="welcome" hidden>
+  <div class="wdeco" aria-hidden="true"><svg class="ros"><use href="#rosace"/></svg><div class="strings over"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="wtext"></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
